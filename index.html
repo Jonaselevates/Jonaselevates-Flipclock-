@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta http-equiv="refresh" content="240" />
+<title>Flipclock (12h) — Jonas</title>
+<style>
+  :root{
+    --bg:#000;
+    --card:#0f0f0f;
+    --card-top: #161616;
+    --card-bottom: #0a0a0a;
+    --accent: rgba(255,255,255,0.12);
+    --digit:#ffffff;
+  }
+
+  html,body{
+    height:100%;
+    margin:0;
+    background:var(--bg);
+    color:var(--digit);
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    flex-direction:column;
+  }
+
+  /* Container der Uhr */
+  .clock {
+    display:flex;
+    gap: 0.06em; /* sehr eng nebeneinander */
+    align-items:center;
+    justify-content:center;
+    width: calc(100vw - 20px);
+    max-width: 1200px;
+    transform: translateY(-2vh);
+  }
+
+  /* Jede Ziffer als "Karte" mit oberen und unteren Teil */
+  .card {
+    width: calc(17vw);            /* responsive, passt sich an */
+    max-width: 180px;
+    min-width: 46px;
+    height: calc(23vw);
+    max-height: 240px;
+    min-height: 64px;
+    perspective: 1000px;
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  /* Der sichtbare Bereich (obere + untere Hälfte) */
+  .top, .bottom {
+    position:absolute;
+    left:0; right:0;
+    height:50%;
+    overflow:hidden;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:var(--digit);
+    backface-visibility: hidden;
+    border-radius: 10px;
+    box-shadow: inset 0 -6px 10px rgba(0,0,0,0.6);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .top{
+    top:0;
+    transform-origin: bottom center;
+    background: linear-gradient(180deg, var(--card-top) 0%, var(--card) 100%);
+    border-bottom-left-radius:0;
+    border-bottom-right-radius:0;
+  }
+  .bottom{
+    bottom:0;
+    transform-origin: top center;
+    background: linear-gradient(180deg, var(--card) 0%, var(--card-bottom) 100%);
+    border-top-left-radius:0;
+    border-top-right-radius:0;
+  }
+
+  /* feiner Spalt/Strich zwischen den Hälften */
+  .separator {
+    position:absolute;
+    left:6%;
+    right:6%;
+    height:2px;
+    background: var(--accent);
+    top: calc(50% - 1px);
+    z-index:6;
+    border-radius:1px;
+    pointer-events:none;
+  }
+
+  /* Großer Digit-Text (zentriert in der Hälfte) */
+  .top .num, .bottom .num {
+    font-size: calc(10vw);
+    line-height: 1;
+    transform: translateY(-12%); /* optisch zentrieren in Hälfte */
+  }
+  /* smaller on very small screens */
+  @media (max-width:420px){
+    .top .num, .bottom .num { font-size: calc(16vw); }
+  }
+
+  /* Flip-Elemente: oben klappend, unten aufklappend */
+  .flip-top, .flip-bottom {
+    position:absolute;
+    left:0; right:0;
+    height:50%;
+    overflow:hidden;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:8;
+    pointer-events:none;
+    backface-visibility:hidden;
+  }
+
+  .flip-top {
+    top:0;
+    transform-origin: bottom center;
+    background: linear-gradient(180deg, var(--card-top) 0%, var(--card) 100%);
+  }
+
+  .flip-bottom {
+    bottom:0;
+    transform-origin: top center;
+    background: linear-gradient(180deg, var(--card) 0%, var(--card-bottom) 100%);
+  }
+
+  .flip-top .num, .flip-bottom .num {
+    font-size: calc(10vw);
+    font-weight:700;
+    transform: translateY(-12%);
+  }
+
+  /* Vollbildbutton */
+  #fsBtn {
+    margin-top: 18px;
+    padding: 10px 18px;
+    font-size:15px;
+    border-radius:8px;
+    border:none;
+    background:#2f2f2f;
+    color:#fff;
+    cursor:pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  }
+  #fsBtn:active{ transform: translateY(1px); }
+
+  /* kleine Anpassung: keine sichtbaren Rahmen an Karten */
+  .card * { box-sizing: border-box; }
+
+</style>
+</head>
+<body>
+
+<!-- Uhr mit 4 Karten: H H : M M (ohne sichtbaren Doppelpunkt) -->
+<div class="clock" id="clock">
+  <div class="card" data-pos="hT">
+    <div class="top"><div class="num" id="hT-top"> </div></div>
+    <div class="bottom"><div class="num" id="hT-bottom"> </div></div>
+    <div class="separator"></div>
+  </div>
+
+  <div class="card" data-pos="hO">
+    <div class="top"><div class="num" id="hO-top"> </div></div>
+    <div class="bottom"><div class="num" id="hO-bottom"> </div></div>
+    <div class="separator"></div>
+  </div>
+
+  <div class="card" data-pos="mT">
+    <div class="top"><div class="num" id="mT-top"> </div></div>
+    <div class="bottom"><div class="num" id="mT-bottom"> </div></div>
+    <div class="separator"></div>
+  </div>
+
+  <div class="card" data-pos="mO">
+    <div class="top"><div class="num" id="mO-top"> </div></div>
+    <div class="bottom"><div class="num" id="mO-bottom"> </div></div>
+    <div class="separator"></div>
+  </div>
+</div>
+
+<button id="fsBtn">Vollbild</button>
+
+<script>
+/* Hilfsfunktionen */
+
+function to12h(date){
+  let h = date.getHours();
+  const pm = h >= 12;
+  h = h % 12;
+  if (h === 0) h = 12;
+  return {h, pm};
+}
+
+/* Initiale Füllung und Flip-Mechanik */
+const state = {
+  hT: '', hO: '', mT: '', mO: ''
+};
+
+function pad2(n){ return String(n).padStart(2,'0'); }
+
+/* Setzt die statischen Werte (top+bottom) sofort ohne Animation */
+function setCardInstant(pos, value){
+  const top = document.getElementById(pos + '-top');
+  const bottom = document.getElementById(pos + '-bottom');
+  top.textContent = value === ' ' ? '' : value;
+  bottom.textContent = value === ' ' ? '' : value;
+  state[pos] = value;
+}
+
+/* Erzeugt Flip-Animation für eine Karte:
+   - zeigt oben das alte Zeichen
+   - animiert top element (rotateX -90° -> -180°)
+   - animiert bottom element anschließend (rotateX 90° -> 0)
+*/
+function animateFlip(pos, newValue){
+  const card = document.querySelector(`[data-pos="${pos}"]`);
+  if(!card) return;
+
+  const topStatic = card.querySelector('.top .num');
+  const bottomStatic = card.querySelector('.bottom .num');
+
+  const oldVal = bottomStatic.textContent || ' ';
+
+  if (oldVal === newValue) return;
+
+  // set initial upper to old, lower to new (so lower shows new after flip)
+  topStatic.textContent = oldVal;
+  bottomStatic.textContent = newValue;
+
+  // create flipping elements
+  const fTop = document.createElement('div');
+  fTop.className = 'flip-top';
+  const ftNum = document.createElement('div'); ftNum.className='num'; ftNum.textContent = oldVal;
+  fTop.appendChild(ftNum);
+
+  const fBottom = document.createElement('div');
+  fBottom.className = 'flip-bottom';
+  const fbNum = document.createElement('div'); fbNum.className='num'; fbNum.textContent = newValue;
+  fBottom.appendChild(fbNum);
+
+  card.appendChild(fTop);
+  card.appendChild(fBottom);
+
+  // initial transforms
+  fTop.style.transform = 'rotateX(0deg)';
+  fBottom.style.transform = 'rotateX(90deg)';
+
+  // animate: top flips up (to -90..-180), then bottom flips down to 0
+  // CSS transitions are handled via JS timing to maximize compatibility on Echo Show
+  const dur = 420; // Gesamtzeit in ms
+  const half = dur * 0.5;
+
+  // top animation
+  fTop.style.transition = `transform ${half}ms cubic-bezier(.2,.9,.3,1)`;
+  requestAnimationFrame(() => {
+    fTop.style.transform = 'rotateX(-180deg)';
+  });
+
+  // bottom animation after half
+  setTimeout(() => {
+    fBottom.style.transition = `transform ${half}ms cubic-bezier(.2,.9,.3,1)`;
+    fBottom.style.transform = 'rotateX(0deg)';
+  }, half - 10);
+
+  // cleanup nach Animation
+  setTimeout(() => {
+    // ensure static faces show new value
+    topStatic.textContent = newValue;
+    bottomStatic.textContent = newValue;
+    // remove flip elements
+    fTop.remove();
+    fBottom.remove();
+    state[pos] = newValue;
+  }, dur + 20);
+}
+
+/* Hauptupdate: liest Zeit, formatiert auf 12h, schreibt nur wenn sich was ändert */
+function updateClock(){
+  const now = new Date();
+  const t = to12h(now);
+  const hh = String(t.h).padStart(2,'0'); // z.B. "09" oder "12"
+  const mm = String(now.getMinutes()).padStart(2,'0');
+
+  const newVals = {
+    hT: hh[0] === '0' ? ' ' : hh[0], // führende Null: leer (so wie flipclock.app)
+    hO: hh[1],
+    mT: mm[0],
+    mO: mm[1]
+  };
+
+  // flip nur bei Änderung
+  for (const p of ['hT','hO','mT','mO']){
+    if (state[p] === undefined) {
+      setCardInstant(p, newVals[p]);
+    } else if (state[p] !== newVals[p]) {
+      animateFlip(p, newVals[p]);
+    }
+  }
+}
+
+/* Start initial */
+setTimeout(() => {
+  // initial populate without animation
+  const now = new Date();
+  const t = to12h(now);
+  const hh = String(t.h).padStart(2,'0');
+  const mm = String(now.getMinutes()).padStart(2,'0');
+
+  setCardInstant('hT', hh[0] === '0' ? ' ' : hh[0]);
+  setCardInstant('hO', hh[1]);
+  setCardInstant('mT', mm[0]);
+  setCardInstant('mO', mm[1]);
+  // regelmäßiges Update: wir checken jede Sekunde, flip passiert nur auf Minutenwechsel
+  setInterval(updateClock, 1000);
+}, 50);
+
+/* Vollbild-Button */
+const fsBtn = document.getElementById('fsBtn');
+fsBtn.addEventListener('click', async () => {
+  try {
+    if (document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    } else if (document.documentElement.webkitRequestFullscreen) {
+      await document.documentElement.webkitRequestFullscreen();
+    }
+    fsBtn.style.display = 'none';
+  } catch(e){ console.warn(e); }
+});
+
+/* Kleiner Trick: bei Reconnect/Netlify-Rebuild -> neu initialisieren */
+window.addEventListener('focus', updateClock);
+
+</script>
+</body>
+</html>
